@@ -1,97 +1,167 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# PawaSupply Score — Mobile App
 
-# Getting Started
+<p align="center">
+  <img src="src/assets/app-icon.svg" alt="PawaSupply Score" width="120" />
+</p>
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+**PawaSupply Score** is a React Native mobile application designed for shopkeepers (boutiquiers) in Cameroon. It provides a real-time credit scoring system, mobile money integration, and supply chain financing — all from a single dashboard.
 
-## Step 1: Start Metro
+---
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Features
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+- **Phone-based authentication** — No passwords. Shopkeepers log in with their registered phone number.
+- **Real-time credit score** — Animated gauge that updates live via Socket.IO when transactions complete.
+- **Score categories** — Observation → Standard → Or → Platine, each unlocking higher credit limits.
+- **Stock purchase (Deposit)** — Pay suppliers directly via MTN MoMo or Orange Money; score updates on confirmation.
+- **Emergency credit (Payout)** — Request goods on credit from approved wholesalers, bounded by your credit limit.
+- **Credit repayment** — Repay outstanding credits via mobile money with automatic score recalculation.
+- **Operator detection** — Automatic MTN / Orange badge based on phone number prefix.
+- **USSD fallback** — If mobile money confirmation stalls, the app displays the correct USSD code to validate manually.
 
-```sh
-# Using npm
-npm start
+---
 
-# OR using Yarn
-yarn start
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | React Native 0.86 (CLI, new architecture) |
+| Language | TypeScript + JavaScript |
+| Navigation | React Navigation 6 (native stack) |
+| Real-time | Socket.IO client |
+| Animations | React Native Reanimated 4 |
+| Storage | AsyncStorage |
+| Graphics | react-native-svg |
+| API | REST (fetch) |
+
+---
+
+## Project Structure
+
+```
+src/
+├── api.js                  # HTTP client wrapper
+├── config.js               # API & Socket URLs (ngrok / local)
+├── socket.js               # Socket.IO singleton
+├── theme.ts                # Design tokens (colors, spacing, typography)
+├── components/
+│   ├── ProviderBadge.tsx    # MTN / Orange operator badge
+│   ├── ScoreGauge.tsx       # Animated half-circle score gauge
+│   └── ScoreHistoryChart.tsx# Score trend chart
+├── navigation/
+│   └── AppNavigator.tsx     # Stack navigator (Login → Dashboard → Action)
+├── screens/
+│   ├── LoginScreen.tsx      # Phone number login
+│   ├── DashboardScreen.tsx  # Score overview + action buttons
+│   └── ActionScreen.tsx     # Deposit / Credit / Repayment flows
+└── utils/
+    ├── detectOperator.js    # Phone prefix → operator mapping
+    ├── normalizePhone.js    # Phone number sanitization
+    ├── scoreColors.js       # Category color helpers
+    └── ussdFallback.js      # USSD codes per operator
 ```
 
-## Step 2: Build and run your app
+---
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+## Getting Started
 
-### Android
+### Prerequisites
 
-```sh
-# Using npm
-npm run android
+- **Node.js** >= 22.11.0
+- **React Native CLI** environment ([official guide](https://reactnative.dev/docs/set-up-your-environment))
+- Android Studio (emulator) or a physical device on the same network
 
-# OR using Yarn
-yarn android
+### Install
+
+```bash
+git clone <repo-url>
+cd pawasuplyscorefrontmob
+npm install
 ```
 
-### iOS
+### Configure the backend URL
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+Edit `src/config.js`:
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+```js
+// Option 1: ngrok (recommended for physical devices)
+const NGROK_URL = 'https://your-tunnel.ngrok-free.dev';
 
-```sh
-bundle install
+// Option 2: local IP (same LAN only)
+const LOCAL_IP = '192.168.x.x';
+const LOCAL_PORT = 3000;
 ```
 
-Then, and every time you update your native dependencies, run:
+### Run
 
-```sh
-bundle exec pod install
+```bash
+# Android
+npx react-native run-android
+
+# Start Metro bundler
+npx react-native start
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+---
 
-```sh
-# Using npm
-npm run ios
+## How It Works
 
-# OR using Yarn
-yarn ios
+### Login Flow
+1. The shopkeeper enters their phone number.
+2. The app calls `GET /boutiquiers/:phone` to find the registered profile.
+3. On success, the profile is stored in AsyncStorage and the user lands on the Dashboard.
+
+### Dashboard
+- Displays the **score gauge** (0–100) with animated needle.
+- Shows the current **category** (Observation / Standard / Or / Platine).
+- Shows the **credit limit** and any **active credit** status.
+- Listens to `score:updated` via Socket.IO for live updates after transactions.
+
+### Transactions
+
+| Action | Endpoint | Description |
+|---|---|---|
+| Deposit (buy stock) | `POST /deposits` | Mobile money payment to supplier |
+| Credit (emergency) | `POST /payouts` | Goods on credit from wholesaler |
+| Repayment | `POST /repayments` | Repay active credit via MoMo |
+
+All transactions trigger a score recalculation pushed through Socket.IO.
+
+---
+
+## Score Categories
+
+| Category | Score Range | Color |
+|---|---|---|
+| Observation | 0 – 24 | Red |
+| Standard | 25 – 49 | Orange |
+| Or | 50 – 74 | Yellow |
+| Platine | 75 – 100 | Green |
+
+---
+
+## Supported Operators (Cameroon)
+
+| Operator | Prefixes | USSD Fallback |
+|---|---|---|
+| MTN MoMo | 65, 67, 68 | `*126#` |
+| Orange Money | 69, 655, 656 | `#150*50#` |
+
+---
+
+## Build a Release APK
+
+```bash
+cd android
+./gradlew assembleRelease
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+The APK will be at `android/app/build/outputs/apk/release/app-release.apk`.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+A pre-built APK is available at the root: `app-release.apk`.
 
-## Step 3: Modify your app
+---
 
-Now that you have successfully run the app, let's make changes!
+## License
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Private — All rights reserved.
